@@ -1,13 +1,14 @@
 # FloppyWings
 
 Native Android game — no game engine, no web view: Kotlin + hardware-accelerated `Canvas` on a
-`SurfaceView`, VSync-locked with `Choreographer` at up to 120 Hz.
+`SurfaceView`, VSync-locked with `Choreographer` at up to 120 Hz. Ported from the Android Studio
+export in `FloppyWing 2`, which this repository now contains in full.
 
 ## Playing
 
 Tap anywhere to flap. Fly through the gap between the stone monoliths, collect the gold bonus rings
-(+2 points), and beat your best score. Passing biome thresholds shifts the whole world from the Green
-Valley to the Copper Canyon at 25 points and on to the Aurora Night at 50.
+(+2 points), and beat your best score. Every 20 points the world rolls on to the next biome — Meadows,
+Mountains, Deserts, Iceland — and then cycles back around.
 
 | Where | What |
 | --- | --- |
@@ -16,18 +17,28 @@ Valley to the Copper Canyon at 25 points and on to the Aurora Night at 50.
 | Paused | resume, restart or go back to the title |
 | Game over | medal for 10 / 20 / 30 / 40 points, score, best score, play again |
 
+## Art
+
+The scenery is prebuilt: four HD skies and four HD ground strips in `res/drawable-nodpi` already carry
+their clouds, suns, stars, aurora, horizon hills and grass band, so the renderer draws each one whole and
+nothing (no clouds, stars, mist, grass tufts or ground edges) is drawn a second time on top. The monolith
+pillars use the prebuilt `pillar_stone_copper` stone texture for their fluting, with capitals and plinths
+baked once per biome at startup.
+
+The bird is layered vector art, all drawn from the chosen skin's palette: three fanned tail feathers, a
+swept crest, a sculpted torso with a belly bib and chest plumage, a lidded eye with iris ring, brow ridge
+and dual catchlights, a two-tone beak, an articulated wing with foreshortened depth, and slipstream streaks
+during flight.
+
 ## Project layout
 
 - `app/src/main/java/com/floppywing/game/MainActivity.kt` — edge-to-edge immersive host
 - `ui/GameSurfaceView.kt` — VSync loop, hardware canvas, touch → world coordinates
 - `engine/GameEngine.kt` — frame-delta-clamped simulation: gravity, pipes, rings, difficulty ramp,
-  hitstop, shake, `SharedPreferences` best score and skin
-- `engine/ParticlePool.kt` — pre-allocated particles, zero allocation per frame
+  hitstop, shake, biome ramp, `SharedPreferences` best score and skin
+- `engine/ParticlePool.kt` — pre-allocated particles tinted by the bird skin, zero allocation per frame
 - `render/GameRenderer.kt` — the game drawn with cached paints, shaders, paths and pre-baked monolith
-  bitmaps; the bird is layered vector art (fanned tail feathers, crest lobes, glossy body, shaded belly
-  and breast feathers, two-piece beak, lidded eye with catchlights, contact shadow). The HD biome
-  backdrops and ground come from `res/drawable-nodpi` and already carry the clouds, stars, spires and
-  grass, so none of those is drawn again on top
+  bitmaps; HD biome backdrops and ground come from `res/drawable-nodpi`
 - `audio/SoundSynthEngine.kt` — sound effects synthesised as PCM at startup and played through
   `AudioTrack`, so no audio files are shipped
 - `audio/HapticEngine.kt` — vibration primitives off the render thread

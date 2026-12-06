@@ -72,26 +72,37 @@ class SoundSynthEngine(context: Context) {
         if (!isMuted) playTrackAsync(clickTrack)
     }
 
+    @Volatile
+    private var released = false
+
     fun release() {
-        executor.execute {
-            runCatching { flapTrack.release() }
-            runCatching { scoreTrack.release() }
-            runCatching { milestoneTrack.release() }
-            runCatching { ringTrack.release() }
-            runCatching { hitTrack.release() }
-            runCatching { clickTrack.release() }
+        if (released) return
+        released = true
+        runCatching {
+            executor.execute {
+                runCatching { flapTrack.release() }
+                runCatching { scoreTrack.release() }
+                runCatching { milestoneTrack.release() }
+                runCatching { ringTrack.release() }
+                runCatching { hitTrack.release() }
+                runCatching { clickTrack.release() }
+            }
         }
         executor.shutdown()
     }
 
     private fun playTrackAsync(track: AudioTrack) {
-        executor.execute {
-            runCatching {
-                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
-                    track.stop()
+        if (released || executor.isShutdown) return
+        runCatching {
+            executor.execute {
+                runCatching {
+                    if (track.state != AudioTrack.STATE_INITIALIZED) return@execute
+                    if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                        track.stop()
+                    }
+                    track.reloadStaticData()
+                    track.play()
                 }
-                track.reloadStaticData()
-                track.play()
             }
         }
     }

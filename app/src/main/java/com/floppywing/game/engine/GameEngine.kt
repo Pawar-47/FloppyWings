@@ -185,7 +185,7 @@ class GameEngine(
         flapBufferTimer = 0f
         sound.playFlap()
         haptics.playFlap()
-        particles.spawnFeatherBurst(birdX - 10f, birdY + 6f, 5)
+        particles.spawnFeatherBurst(birdX - 10f, birdY + 6f, 5, skin)
     }
 
     private fun resetWorld(targetState: GameState) {
@@ -296,7 +296,7 @@ class GameEngine(
             }
         }
 
-        val targetSky = (score / 25).toFloat()
+        val targetSky = (score / 20).toFloat()
         skyBlend += (targetSky - skyBlend) * min(1f, dt * 0.55f)
 
         val worldSpeed = if (state == GameState.GAME_OVER) 0f else getCurrentScrollSpeed()
@@ -476,6 +476,6 @@ class GameEngine(
         flashAlpha = 0.65f
         sound.playHit()
         haptics.playCrash()
-        particles.spawnCrashBurst(birdX, birdY)
+        particles.spawnCrashBurst(birdX, birdY, skin)
     }
 }

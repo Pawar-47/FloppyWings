@@ -83,6 +83,7 @@ class GameSurfaceView(context: Context) :
     }
 
     fun onHostDestroy() {
+        surfaceReady = false
         stopLoop()
         soundEngine.release()
         hapticEngine.release()
@@ -114,6 +115,7 @@ class GameSurfaceView(context: Context) :
     }
 
     private fun drawFrame() {
+        if (!surfaceReady || width <= 0 || height <= 0) return
         var canvas: Canvas? = null
         try {
             canvas = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -124,9 +126,11 @@ class GameSurfaceView(context: Context) :
             if (canvas != null) {
                 renderer.render(canvas, gameEngine, width, height)
             }
+        } catch (_: Throwable) {
+            // Surface may be tearing down concurrently
         } finally {
             if (canvas != null) {
-                holder.unlockCanvasAndPost(canvas)
+                runCatching { holder.unlockCanvasAndPost(canvas) }
             }
         }
     }

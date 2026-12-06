@@ -33,10 +33,24 @@ class ParticlePool(capacity: Int = 128) {
     val items = Array(capacity) { Particle() }
     private var cursor = 0
 
-    private val featherColors = intArrayOf(
+    private val sunburstFeathers = intArrayOf(
         0xFFFFF7D6.toInt(),
         0xFFFDE047.toInt(),
         0xFFF59E0B.toInt(),
+        0xFFFFFFFF.toInt()
+    )
+
+    private val cobaltFeathers = intArrayOf(
+        0xFFE0F2FE.toInt(),
+        0xFF7DD3FC.toInt(),
+        0xFF38BDF8.toInt(),
+        0xFFFFFFFF.toInt()
+    )
+
+    private val scarletFeathers = intArrayOf(
+        0xFFFEE2E2.toInt(),
+        0xFFFCA5A5.toInt(),
+        0xFFF87171.toInt(),
         0xFFFFFFFF.toInt()
     )
 
@@ -47,12 +61,11 @@ class ParticlePool(capacity: Int = 128) {
         0xFFFFFFFF.toInt()
     )
 
-    private val crashColors = intArrayOf(
-        0xFFF59E0B.toInt(),
-        0xFFFEF3C7.toInt(),
-        0xFFFFFFFF.toInt(),
-        0xFFFB923C.toInt()
-    )
+    private fun featherPaletteFor(skin: BirdSkin): IntArray = when (skin) {
+        BirdSkin.SUNBURST -> sunburstFeathers
+        BirdSkin.COBALT -> cobaltFeathers
+        BirdSkin.SCARLET -> scarletFeathers
+    }
 
     fun clear() {
         for (p in items) {
@@ -75,7 +88,8 @@ class ParticlePool(capacity: Int = 128) {
         }
     }
 
-    fun spawnFeatherBurst(x: Float, y: Float, count: Int) {
+    fun spawnFeatherBurst(x: Float, y: Float, count: Int, skin: BirdSkin = BirdSkin.SUNBURST) {
+        val colors = featherPaletteFor(skin)
         for (i in 0 until count) {
             spawn(
                 x = x + (Random.nextFloat() - 0.5f) * 10f,
@@ -84,7 +98,7 @@ class ParticlePool(capacity: Int = 128) {
                 vy = 40f + Random.nextFloat() * 120f,
                 size = 4f + Random.nextFloat() * 4f,
                 maxLife = 0.38f + Random.nextFloat() * 0.25f,
-                color = featherColors[i % featherColors.size],
+                color = colors[i % colors.size],
                 kind = ParticleKind.FEATHER
             )
         }
@@ -107,7 +121,8 @@ class ParticlePool(capacity: Int = 128) {
         }
     }
 
-    fun spawnCrashBurst(x: Float, y: Float) {
+    fun spawnCrashBurst(x: Float, y: Float, skin: BirdSkin = BirdSkin.SUNBURST) {
+        val colors = featherPaletteFor(skin)
         for (i in 0 until 24) {
             val angle = Random.nextFloat() * (2f * PI.toFloat())
             val speed = 70f + Random.nextFloat() * 250f
@@ -118,7 +133,7 @@ class ParticlePool(capacity: Int = 128) {
                 vy = sin(angle) * speed - 60f,
                 size = 4.5f + Random.nextFloat() * 5f,
                 maxLife = 0.45f + Random.nextFloat() * 0.35f,
-                color = crashColors[i % crashColors.size],
+                color = colors[i % colors.size],
                 kind = if (i % 2 == 0) ParticleKind.DUST else ParticleKind.FEATHER
             )
         }

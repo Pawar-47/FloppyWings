@@ -39,6 +39,9 @@ class GameRenderer(context: Context) {
     private companion object {
         /** A ground strip is drawn barely wider than its height, so a 640 px copy is already oversampled. */
         const val GROUND_TEXTURE_WIDTH = 640
+
+        /** The ground art's top band is sky above its surface; the strip is cropped past it. */
+        const val GROUND_TRIM_TOP = 0.055f
     }
 
     private class BiomePalette(
@@ -131,6 +134,14 @@ class GameRenderer(context: Context) {
         strokeJoin = Paint.Join.ROUND
         typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
     }
+
+    /** Cached face gradient for the round HUD buttons, so drawing allocates nothing. */
+    private val chipFaceShader = LinearGradient(
+        0f, 0f, 0f, 44f,
+        intArrayOf(Color.rgb(71, 85, 105), Color.rgb(30, 41, 59), Color.rgb(15, 23, 42)),
+        floatArrayOf(0f, 0.42f, 1f),
+        Shader.TileMode.CLAMP
+    )
 
     private val workPath = Path()
     private val birdTorsoPath = Path()
@@ -737,13 +748,17 @@ class GameRenderer(context: Context) {
         worldW: Float
     ) {
         if (bmp == null || alpha <= 0.01f) return
-        val tileW = GameEngine.GROUND_HEIGHT * (bmp.width.toFloat() / bmp.height.toFloat()) * 1.15f
-        constOffsetDraw(canvas, bmp, tileW, alpha, groundScroll, worldW)
+        // The strip's top few percent is the sky / bright crest above the ground art's surface
+        val srcTop = (bmp.height * GROUND_TRIM_TOP).toInt()
+        val srcH = bmp.height - srcTop
+        val tileW = GameEngine.GROUND_HEIGHT * (bmp.width.toFloat() / srcH) * 1.15f
+        constOffsetDraw(canvas, bmp, srcTop, tileW, alpha, groundScroll, worldW)
     }
 
     private fun constOffsetDraw(
         canvas: Canvas,
         bmp: Bitmap,
+        srcTop: Int,
         tileW: Float,
         alpha: Float,
         groundScroll: Float,
@@ -753,7 +768,7 @@ class GameRenderer(context: Context) {
         val offset = ((groundScroll % tileW) + tileW) % tileW
 
         bitmapPaint.alpha = (alpha * 255).toInt().coerceIn(0, 255)
-        srcRect.set(0, 0, bmp.width, bmp.height)
+        srcRect.set(0, srcTop, bmp.width, bmp.height)
         var x = -offset - tileW
         while (x < worldW + tileW) {
             workRect.set(x, ph, x + tileW, GameEngine.WORLD_HEIGHT + 4f)
@@ -1127,30 +1142,113 @@ class GameRenderer(context: Context) {
         // Only the running game can be paused, so the pause chip is an inert tap target otherwise
         if (engine.state == GameState.PLAYING) {
             pauseButtonRect.set(right - btnSize, top, right, top + btnSize)
-            drawHudChip(canvas, pauseButtonRect, "||")
+            drawHudButton(canvas, pauseButtonRect, HudIcon.PAUSE, active = true)
             right -= btnSize + gap
         } else {
             pauseButtonRect.setEmpty()
         }
 
         muteButtonRect.set(right - btnSize, top, right, top + btnSize)
-        drawHudChip(canvas, muteButtonRect, if (engine.sound.isMuted) "MUTE" else "SFX")
+        drawHudButton(canvas, muteButtonRect, HudIcon.SOUND, active = !engine.sound.isMuted)
         right -= btnSize + gap
 
         hapticButtonRect.set(right - btnSize, top, right, top + btnSize)
-        drawHudChip(canvas, hapticButtonRect, if (engine.haptics.isEnabled) "VIB" else "NO VIB")
+        drawHudButton(canvas, hapticButtonRect, HudIcon.HAPTICS, active = engine.haptics.isEnabled)
     }
 
-    private fun drawHudChip(canvas: Canvas, rect: RectF, symbol: String) {
-        fillPaint.color = Color.argb(175, 15, 23, 42)
-        canvas.drawRoundRect(rect, 12f, 12f, fillPaint)
-        strokePaint.color = Color.argb(95, 255, 255, 255)
-        strokePaint.strokeWidth = 1.6f
-        canvas.drawRoundRect(rect, 12f, 12f, strokePaint)
+    private enum class HudIcon { HAPTICS, SOUND, PAUSE }
 
-        textPaint.textSize = if (symbol.length > 4) 10f else 13f
-        textPaint.color = Color.WHITE
-        canvas.drawText(symbol, rect.centerX(), rect.centerY() + 4.5f, textPaint)
+    private fun drawHudButton(canvas: Canvas, rect: RectF, icon: HudIcon, active: Boolean) {
+        val w = rect.width()
+        val h = rect.height()
+        val accent = when (icon) {
+            HudIcon.HAPTICS -> Color.rgb(250, 204, 21)
+            HudIcon.SOUND -> Color.rgb(74, 222, 128)
+            HudIcon.PAUSE -> Color.rgb(226, 232, 240)
+        }
+        val tint = if (active) accent else Color.rgb(148, 163, 184)
+
+        // Soft drop shadow under a raised face
+        fillPaint.shader = null
+        fillPaint.color = Color.argb(80, 0, 0, 0)
+        workRect.set(rect.left, rect.top + 3.5f, rect.right, rect.bottom + 4.5f)
+        canvas.drawRoundRect(workRect, 15f, 15f, fillPaint)
+
+        canvas.save()
+        canvas.translate(rect.left, rect.top)
+
+        fillPaint.shader = chipFaceShader
+        canvas.drawRoundRect(0f, 0f, w, h, 15f, 15f, fillPaint)
+        fillPaint.shader = null
+
+        if (active) {
+            fillPaint.color = Color.argb(46, Color.red(accent), Color.green(accent), Color.blue(accent))
+            canvas.drawCircle(w * 0.5f, h * 0.5f, 15f, fillPaint)
+        }
+
+        strokePaint.color = Color.argb(96, 255, 255, 255)
+        strokePaint.strokeWidth = 1.4f
+        canvas.drawRoundRect(1f, 1f, w - 1f, h - 1f, 14f, 14f, strokePaint)
+
+        strokePaint.color = if (active) accent else Color.argb(110, 148, 163, 184)
+        strokePaint.strokeWidth = 1.8f
+        canvas.drawRoundRect(0f, 0f, w, h, 15f, 15f, strokePaint)
+
+        val cx = w * 0.5f
+        val cy = h * 0.5f
+        when (icon) {
+            HudIcon.PAUSE -> {
+                fillPaint.shader = null
+                fillPaint.color = tint
+                canvas.drawRoundRect(cx - 7.5f, cy - 8f, cx - 2.5f, cy + 8f, 2.4f, 2.4f, fillPaint)
+                canvas.drawRoundRect(cx + 2.5f, cy - 8f, cx + 7.5f, cy + 8f, 2.4f, 2.4f, fillPaint)
+            }
+            HudIcon.SOUND -> {
+                fillPaint.color = tint
+                workPath.reset()
+                workPath.moveTo(cx - 9.5f, cy - 4f)
+                workPath.lineTo(cx - 5f, cy - 4f)
+                workPath.lineTo(cx + 1.5f, cy - 9.5f)
+                workPath.lineTo(cx + 1.5f, cy + 9.5f)
+                workPath.lineTo(cx - 5f, cy + 4f)
+                workPath.lineTo(cx - 9.5f, cy + 4f)
+                workPath.close()
+                canvas.drawPath(workPath, fillPaint)
+
+                strokePaint.color = tint
+                strokePaint.strokeWidth = 2.1f
+                workRect.set(cx + 2.5f, cy - 5f, cx + 12.5f, cy + 5f)
+                canvas.drawArc(workRect, -49f, 98f, false, strokePaint)
+                workRect.set(cx + 1f, cy - 9.5f, cx + 20f, cy + 9.5f)
+                canvas.drawArc(workRect, -42f, 84f, false, strokePaint)
+            }
+            HudIcon.HAPTICS -> {
+                // A handset with vibration waves on both sides
+                strokePaint.color = tint
+                strokePaint.strokeWidth = 2.2f
+                workRect.set(cx - 4.5f, cy - 9f, cx + 4.5f, cy + 9f)
+                canvas.drawRoundRect(workRect, 3f, 3f, strokePaint)
+
+                workRect.set(cx + 3f, cy - 6.5f, cx + 13f, cy + 6.5f)
+                canvas.drawArc(workRect, -52f, 104f, false, strokePaint)
+                workRect.set(cx + 1.5f, cy - 11.5f, cx + 20f, cy + 11.5f)
+                canvas.drawArc(workRect, -44f, 88f, false, strokePaint)
+
+                workRect.set(cx - 13f, cy - 6.5f, cx - 3f, cy + 6.5f)
+                canvas.drawArc(workRect, 128f, 104f, false, strokePaint)
+                workRect.set(cx - 20f, cy - 11.5f, cx - 1.5f, cy + 11.5f)
+                canvas.drawArc(workRect, 136f, 88f, false, strokePaint)
+            }
+        }
+
+        // A slash across the glyph means it is switched off
+        if (!active && icon != HudIcon.PAUSE) {
+            strokePaint.color = Color.rgb(248, 113, 113)
+            strokePaint.strokeWidth = 2.6f
+            canvas.drawLine(cx - 9f, cy + 9f, cx + 9f, cy - 9f, strokePaint)
+        }
+
+        canvas.restore()
     }
 
     private fun drawReadyHint(canvas: Canvas, engine: GameEngine, worldW: Float) {
@@ -1221,8 +1319,8 @@ class GameRenderer(context: Context) {
         val mSize = 44f
         hapticButtonRect.set(worldW - 18f - mSize * 2f - 8f, top, worldW - 18f - mSize - 8f, top + mSize)
         muteButtonRect.set(worldW - 18f - mSize, top, worldW - 18f, top + mSize)
-        drawHudChip(canvas, hapticButtonRect, if (engine.haptics.isEnabled) "VIB" else "NO VIB")
-        drawHudChip(canvas, muteButtonRect, if (engine.sound.isMuted) "MUTE" else "SFX")
+        drawHudButton(canvas, hapticButtonRect, HudIcon.HAPTICS, active = engine.haptics.isEnabled)
+        drawHudButton(canvas, muteButtonRect, HudIcon.SOUND, active = !engine.sound.isMuted)
     }
 
     private fun drawPauseModal(canvas: Canvas, worldW: Float) {

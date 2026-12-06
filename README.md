@@ -14,7 +14,7 @@ world rolls on to the next biome — Meadows, Mountains, Deserts, Iceland — an
 | Where | What |
 | --- | --- |
 | Title screen | pick a bird skin (Sunburst / Cobalt / Scarlet), start, or just tap to fly |
-| In game | `VIB` toggles haptics (`NO VIB` when off), `SFX` toggles sound (`MUTE` when off), `||` pauses while flying |
+| In game | round icon buttons for haptics and sound (dimmed and slashed when off), `||` pauses while flying |
 | Paused | resume, restart or go back to the title |
 | Game over | medal for 10 / 20 / 30 / 40 points, score, best score, play again |
 

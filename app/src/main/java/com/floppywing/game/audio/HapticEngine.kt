@@ -80,14 +80,16 @@ class HapticEngine(context: Context) {
     fun playCrash() = trigger(crashEffect, 48L)
 
     private fun trigger(effect: VibrationEffect?, fallbackMs: Long) {
-        if (!isEnabled || vibrator == null || !vibrator.hasVibrator()) return
+        if (!isEnabled) return
+        val vib = vibrator ?: return
+        if (!vib.hasVibrator()) return
         executor.execute {
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && effect != null) {
-                    vibrator.vibrate(effect)
+                    vib.vibrate(effect)
                 } else {
                     @Suppress("DEPRECATION")
-                    vibrator.vibrate(fallbackMs)
+                    vib.vibrate(fallbackMs)
                 }
             }
         }

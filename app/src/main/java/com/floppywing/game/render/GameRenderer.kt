@@ -145,21 +145,22 @@ class GameRenderer(context: Context) {
 
     /** Shadow tucked under the grass lip, so the ground reads as a rounded edge. */
     private val groundContactShader = LinearGradient(
-        0f, GameEngine.PLAYABLE_HEIGHT, 0f, GameEngine.PLAYABLE_HEIGHT + 30f,
-        Color.argb(120, 8, 10, 14), Color.TRANSPARENT,
+        0f, GameEngine.PLAYABLE_HEIGHT, 0f, GameEngine.PLAYABLE_HEIGHT + 16f,
+        Color.argb(132, 8, 10, 14), Color.TRANSPARENT,
         Shader.TileMode.CLAMP
     )
 
-    /** A soft warm catch of light on the grass lip, fading down instead of ending in a hard line. */
+    /** A soft warm catch of light below the lip, so the edge reads round instead of flat. */
     private val groundLipShader = LinearGradient(
-        0f, GameEngine.PLAYABLE_HEIGHT, 0f, GameEngine.PLAYABLE_HEIGHT + 18f,
-        Color.argb(58, 255, 238, 190), Color.TRANSPARENT,
+        0f, GameEngine.PLAYABLE_HEIGHT + 10f, 0f, GameEngine.PLAYABLE_HEIGHT + 40f,
+        intArrayOf(Color.TRANSPARENT, Color.argb(54, 255, 236, 190), Color.TRANSPARENT),
+        floatArrayOf(0f, 0.45f, 1f),
         Shader.TileMode.CLAMP
     )
 
     /** The ground wall falls off into shadow toward the bottom of the screen. */
     private val groundDepthShader = LinearGradient(
-        0f, GameEngine.PLAYABLE_HEIGHT + 22f, 0f, GameEngine.WORLD_HEIGHT,
+        0f, GameEngine.PLAYABLE_HEIGHT + 34f, 0f, GameEngine.WORLD_HEIGHT,
         Color.TRANSPARENT, Color.argb(128, 6, 9, 14),
         Shader.TileMode.CLAMP
     )
@@ -814,14 +815,14 @@ class GameRenderer(context: Context) {
             drawGroundLayer(canvas, groundBitmaps[idxB], t, engine.groundScroll, worldW)
         }
 
-        // Depth: a lit grass lip over a shadow, then the wall falling off toward the screen bottom
+        // Depth: shadow under the grass lip, a warm catch below it, then a falloff toward the bottom
         val ph = GameEngine.PLAYABLE_HEIGHT
-        fillPaint.shader = groundLipShader
-        canvas.drawRect(-30f, ph, worldW + 60f, ph + 18f, fillPaint)
         fillPaint.shader = groundContactShader
-        canvas.drawRect(-30f, ph + 4f, worldW + 60f, ph + 32f, fillPaint)
+        canvas.drawRect(-30f, ph, worldW + 60f, ph + 16f, fillPaint)
+        fillPaint.shader = groundLipShader
+        canvas.drawRect(-30f, ph + 10f, worldW + 60f, ph + 40f, fillPaint)
         fillPaint.shader = groundDepthShader
-        canvas.drawRect(-30f, ph + 22f, worldW + 60f, GameEngine.WORLD_HEIGHT + 4f, fillPaint)
+        canvas.drawRect(-30f, ph + 34f, worldW + 60f, GameEngine.WORLD_HEIGHT + 4f, fillPaint)
         fillPaint.shader = null
     }
 

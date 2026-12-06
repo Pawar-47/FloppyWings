@@ -7,7 +7,7 @@ Native Android game — no game engine, no web view: Kotlin + hardware-accelerat
 
 Tap anywhere to flap. Fly through the gap between the stone monoliths, collect the gold bonus rings
 (+2 points), and beat your best score. Passing biome thresholds shifts the whole world from the Green
-Valley to the Copper Canyon and on to the Aurora Night.
+Valley to the Copper Canyon at 25 points and on to the Aurora Night at 50.
 
 | Where | What |
 | --- | --- |

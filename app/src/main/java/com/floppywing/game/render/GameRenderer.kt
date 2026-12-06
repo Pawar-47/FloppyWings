@@ -152,6 +152,7 @@ class GameRenderer(context: Context) {
     private var cachedScoreText = "0"
     private var cachedBest = -1
     private var cachedBestText = "0"
+    private var released = false
 
     // Pre-baked per-biome pillar shaft, top/bottom sculpted capitals & plinth Bitmaps (zero per-frame Shader allocations)
     private val shaftBitmaps = Array(palettes.size) { i -> bakeMonolithShaftBitmap(palettes[i]) }
@@ -427,6 +428,8 @@ class GameRenderer(context: Context) {
     }
 
     fun release() {
+        if (released) return
+        released = true
         skyMeadowsBmp?.recycle()
         skyMountainsBmp?.recycle()
         skyDesertsBmp?.recycle()
@@ -443,7 +446,7 @@ class GameRenderer(context: Context) {
     }
 
     fun render(canvas: Canvas, engine: GameEngine, viewWidth: Int, viewHeight: Int) {
-        if (viewWidth <= 0 || viewHeight <= 0) return
+        if (released || viewWidth <= 0 || viewHeight <= 0) return
 
         val scale = viewHeight.toFloat() / GameEngine.WORLD_HEIGHT
         val worldW = engine.worldWidth

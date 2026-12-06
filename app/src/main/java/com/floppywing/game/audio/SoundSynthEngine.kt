@@ -24,21 +24,12 @@ class SoundSynthEngine(context: Context) {
         private set
 
     private val sampleRate = 22050
-    private val flapTrack: AudioTrack
-    private val scoreTrack: AudioTrack
-    private val milestoneTrack: AudioTrack
-    private val ringTrack: AudioTrack
-    private val hitTrack: AudioTrack
-    private val clickTrack: AudioTrack
-
-    init {
-        flapTrack = buildStaticTrack(synthesizeFlap())
-        scoreTrack = buildStaticTrack(synthesizeScore())
-        milestoneTrack = buildStaticTrack(synthesizeMilestone())
-        ringTrack = buildStaticTrack(synthesizeRing())
-        hitTrack = buildStaticTrack(synthesizeHit())
-        clickTrack = buildStaticTrack(synthesizeClick())
-    }
+    private val flapTrack: AudioTrack? = runCatching { buildStaticTrack(synthesizeFlap()) }.getOrNull()
+    private val scoreTrack: AudioTrack? = runCatching { buildStaticTrack(synthesizeScore()) }.getOrNull()
+    private val milestoneTrack: AudioTrack? = runCatching { buildStaticTrack(synthesizeMilestone()) }.getOrNull()
+    private val ringTrack: AudioTrack? = runCatching { buildStaticTrack(synthesizeRing()) }.getOrNull()
+    private val hitTrack: AudioTrack? = runCatching { buildStaticTrack(synthesizeHit()) }.getOrNull()
+    private val clickTrack: AudioTrack? = runCatching { buildStaticTrack(synthesizeClick()) }.getOrNull()
 
     fun toggleMute(): Boolean {
         isMuted = !isMuted
@@ -80,19 +71,19 @@ class SoundSynthEngine(context: Context) {
         released = true
         runCatching {
             executor.execute {
-                runCatching { flapTrack.release() }
-                runCatching { scoreTrack.release() }
-                runCatching { milestoneTrack.release() }
-                runCatching { ringTrack.release() }
-                runCatching { hitTrack.release() }
-                runCatching { clickTrack.release() }
+                runCatching { flapTrack?.release() }
+                runCatching { scoreTrack?.release() }
+                runCatching { milestoneTrack?.release() }
+                runCatching { ringTrack?.release() }
+                runCatching { hitTrack?.release() }
+                runCatching { clickTrack?.release() }
             }
         }
         executor.shutdown()
     }
 
-    private fun playTrackAsync(track: AudioTrack) {
-        if (released || executor.isShutdown) return
+    private fun playTrackAsync(track: AudioTrack?) {
+        if (track == null || released || executor.isShutdown) return
         runCatching {
             executor.execute {
                 runCatching {

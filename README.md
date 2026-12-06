@@ -21,10 +21,12 @@ world rolls on to the next biome — Meadows, Mountains, Deserts, Iceland — an
 ## Art
 
 The scenery is prebuilt: four HD skies and four HD ground strips in `res/drawable-nodpi` already carry
-their clouds, suns, stars, aurora, horizon hills and grass band, so the renderer draws each one whole and
-nothing (no clouds, stars, mist, grass tufts or ground edges) is drawn a second time on top. The monolith
-pillars use the prebuilt `pillar_stone_copper` stone texture for their fluting, with capitals and plinths
-baked once per biome at startup.
+their clouds, suns, stars, aurora, horizon hills and grass band, so the renderer draws each one, and
+nothing (no clouds, stars, mist, grass tufts or ground edges) is drawn a second time on top. Each
+backdrop has its left edge blended over its right edge once at startup and is then tiled without overlap,
+so switching biomes cross-fades with no vertical seam. The monolith pillars are cut from the prebuilt
+`pillar_stone_copper` stone texture, tinted with the biome's colour so the whole pillar shifts with the
+world (not just its capitals and plinth, which are baked once per biome at startup).
 
 The bird is layered vector art, all drawn from the chosen skin's palette: three fanned tail feathers, a
 swept crest, a sculpted torso with a belly bib and chest plumage, a lidded eye with iris ring, brow ridge

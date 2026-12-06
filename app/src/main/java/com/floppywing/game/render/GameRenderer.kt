@@ -9,6 +9,9 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
@@ -134,16 +137,20 @@ class GameRenderer(context: Context) {
     private val workRect = RectF()
     private val srcRect = Rect()
 
-    // Original HD raster assets (4 biomes + monolith stone)
-    private val skyMeadowsBmp: Bitmap? = decodeSafe(context, R.drawable.biome_meadows_sky)
-    private val skyMountainsBmp: Bitmap? = decodeSafe(context, R.drawable.biome_mountains_sky)
-    private val skyDesertsBmp: Bitmap? = decodeSafe(context, R.drawable.biome_deserts_sky)
-    private val skyIcelandBmp: Bitmap? = decodeSafe(context, R.drawable.biome_iceland_sky)
+    // Original HD raster assets (4 biomes + monolith stone), made to wrap without a seam
+    private val skyMeadowsBmp: Bitmap? = decodeSafe(context, R.drawable.biome_meadows_sky)?.let { makeSeamlessTile(it) }
+    private val skyMountainsBmp: Bitmap? = decodeSafe(context, R.drawable.biome_mountains_sky)?.let { makeSeamlessTile(it) }
+    private val skyDesertsBmp: Bitmap? = decodeSafe(context, R.drawable.biome_deserts_sky)?.let { makeSeamlessTile(it) }
+    private val skyIcelandBmp: Bitmap? = decodeSafe(context, R.drawable.biome_iceland_sky)?.let { makeSeamlessTile(it) }
     private val pillarStoneBmp: Bitmap? = decodeSafe(context, R.drawable.pillar_stone_copper)
     private val groundMeadowsBmp: Bitmap? = decodeSafe(context, R.drawable.valley_ground_grass, GROUND_TEXTURE_WIDTH)
+        ?.let { makeSeamlessTile(it) }
     private val groundMountainsBmp: Bitmap? = decodeSafe(context, R.drawable.mountains_ground_stone, GROUND_TEXTURE_WIDTH)
+        ?.let { makeSeamlessTile(it) }
     private val groundDesertsBmp: Bitmap? = decodeSafe(context, R.drawable.canyon_ground_terracotta, GROUND_TEXTURE_WIDTH)
+        ?.let { makeSeamlessTile(it) }
     private val groundIcelandBmp: Bitmap? = decodeSafe(context, R.drawable.aurora_ground_frost, GROUND_TEXTURE_WIDTH)
+        ?.let { makeSeamlessTile(it) }
 
     // Hoisted per-frame lookups, so drawing allocates nothing
     private val skyBitmaps = arrayOf(skyMeadowsBmp, skyMountainsBmp, skyDesertsBmp, skyIcelandBmp)
@@ -193,6 +200,37 @@ class GameRenderer(context: Context) {
         )
     }.getOrNull()
 
+    /**
+     * Blends a backdrop's left edge over its right edge, so copies laid side by side meet with a soft
+     * gradient instead of a visible vertical line, including while two biomes cross-fade.
+     */
+    private fun makeSeamlessTile(src: Bitmap): Bitmap = runCatching {
+        val w = src.width
+        val h = src.height
+        val blend = (w / 6).coerceIn(8, w / 2)
+
+        val result = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val resultCanvas = Canvas(result)
+        resultCanvas.drawBitmap(src, 0f, 0f, null)
+
+        val band = Bitmap.createBitmap(blend, h, Bitmap.Config.ARGB_8888)
+        val bandCanvas = Canvas(band)
+        bandCanvas.drawBitmap(src, Rect(0, 0, blend, h), Rect(0, 0, blend, h), null)
+        val fade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, blend.toFloat(), 0f,
+                intArrayOf(Color.TRANSPARENT, Color.BLACK), null, Shader.TileMode.CLAMP
+            )
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        }
+        bandCanvas.drawRect(0f, 0f, blend.toFloat(), h.toFloat(), fade)
+
+        resultCanvas.drawBitmap(band, (w - blend).toFloat(), 0f, null)
+        band.recycle()
+        src.recycle()
+        result
+    }.getOrElse { src }
+
     private fun buildChamferedPath(x: Float, y: Float, w: Float, h: Float, c: Float): Path {
         return Path().apply {
             moveTo(x + c, y)
@@ -226,11 +264,14 @@ class GameRenderer(context: Context) {
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
         p.shader = null
 
+        // The prebuilt stone texture takes the biome's own colour, so the whole pillar shifts with it
         pillarStoneBmp?.let { tex ->
-            p.alpha = 150
+            p.alpha = 190
+            p.colorFilter = PorterDuffColorFilter(pal.pillarMid, PorterDuff.Mode.MULTIPLY)
             p.shader = BitmapShader(tex, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
             c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
             p.shader = null
+            p.colorFilter = null
             p.alpha = 255
         }
 
@@ -519,11 +560,11 @@ class GameRenderer(context: Context) {
                 canvas.save()
                 canvas.translate(drawX + tileW, -4f)
                 canvas.scale(-1f, 1f)
-                workRect.set(0f, 0f, tileW + 1.5f, targetH)
+                workRect.set(0f, 0f, tileW, targetH)
                 canvas.drawBitmap(bmp, srcRect, workRect, bitmapPaint)
                 canvas.restore()
             } else {
-                workRect.set(drawX, -4f, drawX + tileW + 1.5f, targetH - 4f)
+                workRect.set(drawX, -4f, drawX + tileW, targetH - 4f)
                 canvas.drawBitmap(bmp, srcRect, workRect, bitmapPaint)
             }
         }
@@ -715,7 +756,7 @@ class GameRenderer(context: Context) {
         srcRect.set(0, 0, bmp.width, bmp.height)
         var x = -offset - tileW
         while (x < worldW + tileW) {
-            workRect.set(x, ph, x + tileW + 1.5f, GameEngine.WORLD_HEIGHT + 4f)
+            workRect.set(x, ph, x + tileW, GameEngine.WORLD_HEIGHT + 4f)
             canvas.drawBitmap(bmp, srcRect, workRect, bitmapPaint)
             x += tileW
         }

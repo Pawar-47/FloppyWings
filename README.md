@@ -7,8 +7,9 @@ export in `FloppyWing 2`, which this repository now contains in full.
 ## Playing
 
 Tap anywhere to flap. Fly through the gap between the stone monoliths, collect the gold bonus rings
-(+2 points), and beat your best score. Every 20 points the world rolls on to the next biome — Meadows,
-Mountains, Deserts, Iceland — and then cycles back around.
+(+2 points), and beat your best score. The monoliths start far apart, wide open and slow, then close
+in and speed up as you score; from 30 points on, some of them slide up and down. Every 20 points the
+world rolls on to the next biome — Meadows, Mountains, Deserts, Iceland — and then cycles back around.
 
 | Where | What |
 | --- | --- |

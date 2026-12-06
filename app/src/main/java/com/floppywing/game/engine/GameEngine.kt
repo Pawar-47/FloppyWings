@@ -32,7 +32,6 @@ class GameEngine(
         const val PIPE_WIDTH = 80f
         const val PIPE_COLLAR_OVERHANG = 10f
         const val PIPE_COLLAR_HEIGHT = 42f
-        private const val PIPE_SPACING = 296f
 
         private const val PREFS_NAME = "floppy_wing_prefs"
         private const val KEY_BEST_SCORE = "best_score"
@@ -211,22 +210,29 @@ class GameEngine(
     }
 
     private fun getCurrentScrollSpeed(): Float {
-        val t = min(score / 55f, 1f)
-        return 242f + (368f - 242f) * t
+        val t = min(score / 70f, 1f)
+        return 214f + (352f - 214f) * t
     }
 
     private fun getCurrentGapHeight(): Float {
-        val t = min(score / 50f, 1f)
-        return 188f + (148f - 188f) * t
+        val t = min(score / 65f, 1f)
+        return 212f + (146f - 212f) * t
+    }
+
+    /** The monoliths start far apart and close in steadily as the score climbs. */
+    private fun getCurrentPipeSpacing(): Float {
+        val t = min(score / 60f, 1f)
+        return 400f + (252f - 400f) * t
     }
 
     private fun spawnInitialPipes() {
         pipes.clear()
-        val firstX = max(birdX + 410f, worldWidth * 0.85f)
-        val needed = ((worldWidth + 420f - firstX) / PIPE_SPACING).toInt().coerceAtLeast(3) + 2
+        val firstX = max(birdX + 560f, worldWidth * 0.98f)
+        val spacing = getCurrentPipeSpacing()
+        val needed = ((worldWidth + 420f - firstX) / spacing).toInt().coerceAtLeast(3) + 2
         for (i in 0 until needed) {
             val pair = PipePair()
-            configurePipe(pair, firstX + i * PIPE_SPACING, i)
+            configurePipe(pair, firstX + i * spacing, i)
             pipes.add(pair)
         }
     }
@@ -236,15 +242,15 @@ class GameEngine(
         val minCenter = 118f + gapHeight * 0.5f
         val maxCenter = PLAYABLE_HEIGHT - 118f - gapHeight * 0.5f
         val gapY = minCenter + Random.nextFloat() * max(40f, maxCenter - minCenter)
-        val allowMotion = score >= 15 && Random.nextFloat() < min(0.45f, (score - 12) * 0.03f)
+        val allowMotion = score >= 30 && Random.nextFloat() < min(0.55f, (score - 28) * 0.028f)
         val hasRing = (indexHint % 3 == 2) || (score >= 3 && Random.nextFloat() < 0.34f)
 
         pipe.x = x
         pipe.gapY = gapY
         pipe.baseGapY = gapY
         pipe.gapHeight = gapHeight
-        pipe.oscillationAmp = if (allowMotion) 24f + Random.nextFloat() * 18f else 0f
-        pipe.oscillationSpeed = if (allowMotion) 1.5f + Random.nextFloat() * 0.8f else 0f
+        pipe.oscillationAmp = if (allowMotion) min(1f, (score - 28) / 30f) * (20f + Random.nextFloat() * 18f) else 0f
+        pipe.oscillationSpeed = if (allowMotion) 1.2f + Random.nextFloat() * 0.9f else 0f
         pipe.oscillationPhase = Random.nextFloat() * (2f * PI.toFloat())
         pipe.passed = false
         pipe.hasRing = hasRing
@@ -371,7 +377,7 @@ class GameEngine(
             for (i in pipes.indices) {
                 val pipe = pipes[i]
                 if (pipe.x + pipe.width + 30f < 0f) {
-                    configurePipe(pipe, rightmostX + PIPE_SPACING, i)
+                    configurePipe(pipe, rightmostX + getCurrentPipeSpacing(), i)
                     rightmostX = pipe.x
                 }
             }

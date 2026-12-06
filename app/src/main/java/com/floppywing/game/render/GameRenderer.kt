@@ -154,6 +154,16 @@ class GameRenderer(context: Context) {
     private val groundCanyonBmp: Bitmap? = decodeSafe(context, R.drawable.canyon_ground_terracotta)
     private val groundAuroraBmp: Bitmap? = decodeSafe(context, R.drawable.aurora_ground_frost)
 
+    // Hoisted per-frame lookups and source crops, so drawing allocates nothing
+    private val skyBitmaps = arrayOf(skyValleyDayBmp, skyCanyonDuskBmp, skyAuroraNightBmp)
+    private val groundBitmaps = arrayOf(groundValleyGrassBmp, groundCanyonBmp, groundAuroraBmp)
+    private val groundSrcXRatios = floatArrayOf(0f, 0f, 0f)
+    private val groundSrcYRatios = floatArrayOf(0.065f, 0.085f, 0.095f)
+    private val groundSrcWRatios = floatArrayOf(1f, 1f, 1f)
+    private val groundSrcHRatios = floatArrayOf(0.935f, 0.915f, 0.905f)
+    private var cachedScore = -1
+    private var cachedScoreText = "0"
+
     // Pre-baked per-biome pillar shaft, top/bottom sculpted capitals & plinth Bitmaps (zero per-frame Shader allocations)
     private val shaftBitmaps = Array(palettes.size) { i -> bakeMonolithShaftBitmap(palettes[i]) }
     private val capitalTopBitmaps = Array(palettes.size) { i -> bakeMonolithCapitalBitmap(palettes[i], isTop = true) }
@@ -549,10 +559,9 @@ class GameRenderer(context: Context) {
         fillPaint.color = lerpColor(pA.skyMid, pB.skyMid, t)
         canvas.drawRect(-30f, -30f, worldW + 60f, GameEngine.PLAYABLE_HEIGHT + 40f, fillPaint)
 
-        val bmps = arrayOf(skyValleyDayBmp, skyCanyonDuskBmp, skyAuroraNightBmp)
-        drawTiledSkyBitmap(canvas, bmps[idxA], 1f, engine.bgScroll, worldW)
+        drawTiledSkyBitmap(canvas, skyBitmaps[idxA], 1f, engine.bgScroll, worldW)
         if (t > 0.01f) {
-            drawTiledSkyBitmap(canvas, bmps[idxB], t, engine.bgScroll, worldW)
+            drawTiledSkyBitmap(canvas, skyBitmaps[idxB], t, engine.bgScroll, worldW)
         }
 
         val starAlpha = pA.starAlpha + (pB.starAlpha - pA.starAlpha) * t
@@ -830,21 +839,15 @@ class GameRenderer(context: Context) {
         fillPaint.color = lerpColor(pA.groundLedge, pB.groundLedge, t)
         canvas.drawRect(-30f, ph, worldW + 60f, ph + 26f, fillPaint)
 
-        val groundBmps = arrayOf(groundValleyGrassBmp, groundCanyonBmp, groundAuroraBmp)
-        val sxRatios = floatArrayOf(0f, 0f, 0f)
-        val syRatios = floatArrayOf(0.065f, 0.085f, 0.095f)
-        val swRatios = floatArrayOf(1f, 1f, 1f)
-        val shRatios = floatArrayOf(0.935f, 0.915f, 0.905f)
-
         drawGroundLayer(
-            canvas, groundBmps[idxA],
-            sxRatios[idxA], syRatios[idxA], swRatios[idxA], shRatios[idxA],
+            canvas, groundBitmaps[idxA],
+            groundSrcXRatios[idxA], groundSrcYRatios[idxA], groundSrcWRatios[idxA], groundSrcHRatios[idxA],
             1f, engine.groundScroll, worldW
         )
         if (t > 0.01f) {
             drawGroundLayer(
-                canvas, groundBmps[idxB],
-                sxRatios[idxB], syRatios[idxB], swRatios[idxB], shRatios[idxB],
+                canvas, groundBitmaps[idxB],
+                groundSrcXRatios[idxB], groundSrcYRatios[idxB], groundSrcWRatios[idxB], groundSrcHRatios[idxB],
                 t, engine.groundScroll, worldW
             )
         }
@@ -1057,7 +1060,7 @@ class GameRenderer(context: Context) {
         canvas.translate(worldW * 0.5f, engine.safeTopWorld + 70f)
         canvas.scale(popScale, popScale)
 
-        val label = engine.score.toString()
+        val label = scoreText(engine.score)
         textStrokePaint.textSize = 58f
         textStrokePaint.strokeWidth = 10f
         textStrokePaint.color = Color.argb(215, 15, 23, 42)
@@ -1069,6 +1072,15 @@ class GameRenderer(context: Context) {
         canvas.restore()
     }
 
+    /** Formats the score once per change, so the VSync loop allocates no Strings per frame. */
+    private fun scoreText(score: Int): String {
+        if (score != cachedScore) {
+            cachedScore = score
+            cachedScoreText = score.toString()
+        }
+        return cachedScoreText
+    }
+
     private fun drawHudControls(canvas: Canvas, engine: GameEngine, worldW: Float) {
         val btnSize = 44f
         val pad = 18f
@@ -1076,11 +1088,17 @@ class GameRenderer(context: Context) {
 
         hapticButtonRect.set(worldW - pad - btnSize * 3f - 16f, top, worldW - pad - btnSize * 2f - 16f, top + btnSize)
         muteButtonRect.set(worldW - pad - btnSize * 2f - 8f, top, worldW - pad - btnSize - 8f, top + btnSize)
-        pauseButtonRect.set(worldW - pad - btnSize, top, worldW - pad, top + btnSize)
 
         drawHudChip(canvas, hapticButtonRect, if (engine.haptics.isEnabled) "VIB" else "NO VIB")
         drawHudChip(canvas, muteButtonRect, if (engine.sound.isMuted) "MUTE" else "SFX")
-        drawHudChip(canvas, pauseButtonRect, "||")
+
+        // Only the running game can be paused, so the pause chip is an inert tap target otherwise
+        if (engine.state == GameState.PLAYING) {
+            pauseButtonRect.set(worldW - pad - btnSize, top, worldW - pad, top + btnSize)
+            drawHudChip(canvas, pauseButtonRect, "||")
+        } else {
+            pauseButtonRect.setEmpty()
+        }
     }
 
     private fun drawHudChip(canvas: Canvas, rect: RectF, symbol: String) {

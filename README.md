@@ -12,7 +12,7 @@ Valley to the Copper Canyon and on to the Aurora Night.
 | Where | What |
 | --- | --- |
 | Title screen | pick a bird skin (Sunburst / Cobalt / Scarlet), start, or just tap to fly |
-| In game | `VIB` toggles haptics, `SFX` toggles sound, `||` pauses |
+| In game | `VIB` toggles haptics (`NO VIB` when off), `SFX` toggles sound (`MUTE` when off), `||` pauses while flying |
 | Paused | resume, restart or go back to the title |
 | Game over | medal for 10 / 20 / 30 / 40 points, score, best score, play again |
 
@@ -43,6 +43,7 @@ Command line:
 
 ## CI
 
-`.github/workflows/android.yml` builds the debug APK on every push to `main`. Open the run's page on
+`.github/workflows/android.yml` builds the debug APK on every push to `main` and also compiles the
+unsigned release build, so R8 shrinking and resource shrinking stay green. Open the run's page on
 GitHub and download `FloppyWing-debug-apk` from its Artifacts to install the APK on a device
 (`adb install app-debug.apk`, or copy it to the phone and allow installing from that source).

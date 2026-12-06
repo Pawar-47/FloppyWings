@@ -163,6 +163,8 @@ class GameRenderer(context: Context) {
     private val groundSrcHRatios = floatArrayOf(0.935f, 0.915f, 0.905f)
     private var cachedScore = -1
     private var cachedScoreText = "0"
+    private var cachedBest = -1
+    private var cachedBestText = "0"
 
     // Pre-baked per-biome pillar shaft, top/bottom sculpted capitals & plinth Bitmaps (zero per-frame Shader allocations)
     private val shaftBitmaps = Array(palettes.size) { i -> bakeMonolithShaftBitmap(palettes[i]) }
@@ -1081,24 +1083,36 @@ class GameRenderer(context: Context) {
         return cachedScoreText
     }
 
+    private fun bestScoreText(best: Int): String {
+        if (best != cachedBest) {
+            cachedBest = best
+            cachedBestText = best.toString()
+        }
+        return cachedBestText
+    }
+
     private fun drawHudControls(canvas: Canvas, engine: GameEngine, worldW: Float) {
         val btnSize = 44f
         val pad = 18f
+        val gap = 8f
         val top = engine.safeTopWorld
-
-        hapticButtonRect.set(worldW - pad - btnSize * 3f - 16f, top, worldW - pad - btnSize * 2f - 16f, top + btnSize)
-        muteButtonRect.set(worldW - pad - btnSize * 2f - 8f, top, worldW - pad - btnSize - 8f, top + btnSize)
-
-        drawHudChip(canvas, hapticButtonRect, if (engine.haptics.isEnabled) "VIB" else "NO VIB")
-        drawHudChip(canvas, muteButtonRect, if (engine.sound.isMuted) "MUTE" else "SFX")
+        var right = worldW - pad
 
         // Only the running game can be paused, so the pause chip is an inert tap target otherwise
         if (engine.state == GameState.PLAYING) {
-            pauseButtonRect.set(worldW - pad - btnSize, top, worldW - pad, top + btnSize)
+            pauseButtonRect.set(right - btnSize, top, right, top + btnSize)
             drawHudChip(canvas, pauseButtonRect, "||")
+            right -= btnSize + gap
         } else {
             pauseButtonRect.setEmpty()
         }
+
+        muteButtonRect.set(right - btnSize, top, right, top + btnSize)
+        drawHudChip(canvas, muteButtonRect, if (engine.sound.isMuted) "MUTE" else "SFX")
+        right -= btnSize + gap
+
+        hapticButtonRect.set(right - btnSize, top, right, top + btnSize)
+        drawHudChip(canvas, hapticButtonRect, if (engine.haptics.isEnabled) "VIB" else "NO VIB")
     }
 
     private fun drawHudChip(canvas: Canvas, rect: RectF, symbol: String) {
@@ -1249,7 +1263,7 @@ class GameRenderer(context: Context) {
 
         textPaint.textSize = 32f
         textPaint.color = Color.WHITE
-        canvas.drawText(engine.score.toString(), left + 206f, top + 132f, textPaint)
+        canvas.drawText(scoreText(engine.score), left + 206f, top + 132f, textPaint)
 
         textPaint.textSize = 13f
         textPaint.color = if (engine.isNewBest) Color.rgb(251, 191, 36) else Color.rgb(148, 163, 184)
@@ -1257,7 +1271,7 @@ class GameRenderer(context: Context) {
 
         textPaint.textSize = 24f
         textPaint.color = Color.WHITE
-        canvas.drawText(engine.bestScore.toString(), left + 206f, top + 186f, textPaint)
+        canvas.drawText(bestScoreText(engine.bestScore), left + 206f, top + 186f, textPaint)
 
         restartButtonRect.set(left + 28f, top + 216f, left + cardW - 28f, top + 270f)
         drawBeveledButton(canvas, restartButtonRect, "PLAY AGAIN", Color.rgb(251, 191, 36), Color.rgb(180, 83, 9))

@@ -31,6 +31,10 @@ import kotlin.random.Random
  */
 class GameRenderer(context: Context) {
 
+    private companion object {
+        const val MAX_TEXTURE_WIDTH = 1920
+    }
+
     private class BiomePalette(
         val skyTop: Int,
         val skyMid: Int,
@@ -169,8 +173,24 @@ class GameRenderer(context: Context) {
     val homeButtonRect = RectF()
     val skinRects = Array(BirdSkin.entries.size) { RectF() }
 
+    /**
+     * Decodes a backdrop at no more than [MAX_TEXTURE_WIDTH] pixels wide, so the HD source images
+     * cannot exhaust the heap of a low-RAM device.
+     */
     private fun decodeSafe(context: Context, resId: Int): Bitmap? = runCatching {
-        BitmapFactory.decodeResource(context.resources, resId)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeResource(context.resources, resId, bounds)
+
+        var sampleSize = 1
+        while (bounds.outWidth / sampleSize > MAX_TEXTURE_WIDTH && sampleSize < 8) {
+            sampleSize *= 2
+        }
+
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        BitmapFactory.decodeResource(context.resources, resId, options)
     }.getOrNull()
 
     private fun buildChamferedPath(x: Float, y: Float, w: Float, h: Float, c: Float): Path {

@@ -39,9 +39,6 @@ class GameRenderer(context: Context) {
         val skyTop: Int,
         val skyMid: Int,
         val skyBottom: Int,
-        val spireFar: Int,
-        val cloudTint: Int,
-        val starAlpha: Float,
         val pillarEdgeDark: Int,
         val pillarMid: Int,
         val pillarHighlight: Int,
@@ -62,9 +59,6 @@ class GameRenderer(context: Context) {
             skyTop = Color.rgb(45, 168, 224),
             skyMid = Color.rgb(118, 214, 240),
             skyBottom = Color.rgb(217, 245, 178),
-            spireFar = Color.rgb(64, 152, 118),
-            cloudTint = Color.rgb(255, 253, 244),
-            starAlpha = 0f,
             pillarEdgeDark = Color.rgb(88, 70, 50),
             pillarMid = Color.rgb(222, 198, 160),
             pillarHighlight = Color.rgb(249, 240, 218),
@@ -83,9 +77,6 @@ class GameRenderer(context: Context) {
             skyTop = Color.rgb(109, 84, 146),
             skyMid = Color.rgb(228, 128, 114),
             skyBottom = Color.rgb(252, 202, 152),
-            spireFar = Color.rgb(132, 74, 88),
-            cloudTint = Color.rgb(255, 222, 204),
-            starAlpha = 0.28f,
             pillarEdgeDark = Color.rgb(88, 36, 24),
             pillarMid = Color.rgb(206, 106, 74),
             pillarHighlight = Color.rgb(242, 162, 124),
@@ -104,9 +95,6 @@ class GameRenderer(context: Context) {
             skyTop = Color.rgb(9, 32, 56),
             skyMid = Color.rgb(19, 78, 94),
             skyBottom = Color.rgb(42, 122, 118),
-            spireFar = Color.rgb(24, 58, 78),
-            cloudTint = Color.rgb(154, 214, 212),
-            starAlpha = 0.78f,
             pillarEdgeDark = Color.rgb(15, 23, 42),
             pillarMid = Color.rgb(71, 85, 105),
             pillarHighlight = Color.rgb(148, 163, 184),
@@ -175,6 +163,36 @@ class GameRenderer(context: Context) {
     private var cachedBirdSkin: BirdSkin? = null
     private var cachedBirdBodyShader: RadialGradient? = null
     private var cachedBirdWingShader: LinearGradient? = null
+    private var cachedBirdBlushShader: RadialGradient? = null
+
+    // Bird artwork, built once and only recoloured per skin
+    private val birdTailPath = Path()
+    private val birdTailAngles = floatArrayOf(-22f, -2f, 18f)
+    private val birdTailColors = IntArray(3)
+    private val birdCrestPaths = arrayOf(Path(), Path(), Path())
+    private val birdBackScallopPaths = arrayOf(Path(), Path(), Path())
+    private val birdBellyLinePaths = arrayOf(Path(), Path())
+    private val birdBeakUpperPath = Path()
+    private val birdBeakLowerPath = Path()
+    private val birdBeakHighlightPath = Path()
+    private val birdWingFeatherPaths = arrayOf(Path(), Path())
+    private val birdWingHighlightPath = Path()
+    private val beakUpperShader = LinearGradient(
+        13f, -3f, 31f, 4f,
+        intArrayOf(Color.rgb(253, 186, 116), Color.rgb(249, 115, 22)),
+        floatArrayOf(0f, 1f),
+        Shader.TileMode.CLAMP
+    )
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val birdShadowShader = RadialGradient(
+        0f, 0f, 1f,
+        Color.argb(115, 12, 22, 34), Color.TRANSPARENT,
+        Shader.TileMode.CLAMP
+    )
+
+    init {
+        buildBirdArt()
+    }
 
     val startButtonRect = RectF()
     val pauseButtonRect = RectF()
@@ -486,8 +504,6 @@ class GameRenderer(context: Context) {
         val pB = palettes[idxB]
 
         drawSkyBackdrop(canvas, engine, idxA, idxB, pA, pB, t, worldW)
-        drawClouds(canvas, engine, pA, pB, t)
-        drawParallaxFloatingSpires(canvas, engine, pA, pB, t, worldW)
         drawMonolithsAndRings(canvas, engine, idxA, idxB, t)
         drawCausewayGround(canvas, engine, idxA, idxB, pA, pB, t, worldW)
         drawParticles(canvas, engine)
@@ -564,69 +580,6 @@ class GameRenderer(context: Context) {
         drawTiledSkyBitmap(canvas, skyBitmaps[idxA], 1f, engine.bgScroll, worldW)
         if (t > 0.01f) {
             drawTiledSkyBitmap(canvas, skyBitmaps[idxB], t, engine.bgScroll, worldW)
-        }
-
-        val starAlpha = pA.starAlpha + (pB.starAlpha - pA.starAlpha) * t
-        if (starAlpha > 0.08f) {
-            for (s in engine.stars) {
-                val twinkle = 0.55f + 0.45f * sin(engine.elapsedTime * 2.4f + s.phase)
-                fillPaint.color = Color.argb((starAlpha * 0.45f * twinkle * 255).toInt().coerceIn(0, 255), 255, 255, 255)
-                canvas.drawCircle(s.nx * worldW, s.ny * GameEngine.PLAYABLE_HEIGHT, s.radius, fillPaint)
-            }
-        }
-    }
-
-    private fun drawClouds(ctx: Canvas, engine: GameEngine, pA: BiomePalette, pB: BiomePalette, t: Float) {
-        val tint = lerpColor(pA.cloudTint, pB.cloudTint, t)
-        for (c in engine.clouds) {
-            ctx.save()
-            ctx.translate(c.x, c.y)
-            ctx.scale(c.scale, c.scale)
-            fillPaint.color = Color.argb((c.alpha * 255).toInt().coerceIn(0, 255), Color.red(tint), Color.green(tint), Color.blue(tint))
-            drawCloudShape(ctx, 0f, 0f)
-            ctx.restore()
-        }
-    }
-
-    private fun drawCloudShape(canvas: Canvas, ox: Float, oy: Float) {
-        canvas.drawCircle(ox - 34f, oy + 6f, 22f, fillPaint)
-        canvas.drawCircle(ox - 8f, oy - 6f, 30f, fillPaint)
-        canvas.drawCircle(ox + 26f, oy - 1f, 25f, fillPaint)
-        canvas.drawCircle(ox + 48f, oy + 10f, 18f, fillPaint)
-        workRect.set(ox - 46f, oy + 4f, ox + 56f, oy + 28f)
-        canvas.drawRoundRect(workRect, 12f, 12f, fillPaint)
-    }
-
-    private fun drawParallaxFloatingSpires(
-        canvas: Canvas,
-        engine: GameEngine,
-        pA: BiomePalette,
-        pB: BiomePalette,
-        t: Float,
-        worldW: Float
-    ) {
-        val ph = GameEngine.PLAYABLE_HEIGHT
-        val scrollFar = (engine.elapsedTime * 36f) % 360f
-        val farColor = lerpColor(pA.spireFar, pB.spireFar, t)
-        fillPaint.color = Color.argb(108, Color.red(farColor), Color.green(farColor), Color.blue(farColor))
-
-        var base = -360f
-        while (base < worldW + 360f) {
-            val bx = base - scrollFar
-            workPath.reset()
-            workPath.moveTo(bx, ph)
-            workPath.lineTo(bx + 20f, ph - 56f)
-            workPath.lineTo(bx + 78f, ph - 56f)
-            workPath.lineTo(bx + 94f, ph - 92f)
-            workPath.lineTo(bx + 148f, ph - 92f)
-            workPath.lineTo(bx + 168f, ph)
-            workPath.close()
-            canvas.drawPath(workPath, fillPaint)
-
-            canvas.drawRect(bx + 230f, ph - 74f, bx + 248f, ph, fillPaint)
-            canvas.drawRect(bx + 286f, ph - 74f, bx + 304f, ph, fillPaint)
-            canvas.drawRect(bx + 222f, ph - 88f, bx + 312f, ph - 72f, fillPaint)
-            base += 360f
         }
     }
 
@@ -854,34 +807,7 @@ class GameRenderer(context: Context) {
             )
         }
 
-        // Lush overhanging grass tufts when Green Valley biome is active
-        val grassStrength = when {
-            idxA == 0 -> 1f - t
-            idxB == 0 -> t
-            else -> 0f
-        }
-        if (grassStrength > 0.04f) {
-            val bladeStep = 28f
-            val firstBlade = floor(engine.groundScroll / bladeStep).toInt() - 1
-            val lastBlade = kotlin.math.ceil((engine.groundScroll + worldW) / bladeStep).toInt() + 1
-            val a = (grassStrength * 255).toInt().coerceIn(0, 255)
-            fillPaint.color = Color.argb(a, 74, 222, 128)
-            strokePaint.color = Color.argb(a, 20, 83, 45)
-            strokePaint.strokeWidth = 1.6f
-
-            for (b in firstBlade..lastBlade) {
-                val bx = b * bladeStep - engine.groundScroll
-                val h1 = 4.5f + (kotlin.math.abs(b * 7) % 4)
-                workPath.reset()
-                workPath.moveTo(bx, ph + 1f)
-                workPath.quadTo(bx + 6f, ph - h1, bx + 11f, ph + 1f)
-                workPath.quadTo(bx + 16f, ph - h1 * 0.72f, bx + 21f, ph + 1f)
-                workPath.close()
-                canvas.drawPath(workPath, fillPaint)
-                canvas.drawPath(workPath, strokePaint)
-            }
-        }
-
+        // Sunlit edge where the baked ground meets the sky above it
         fillPaint.color = Color.argb(56, 255, 255, 255)
         canvas.drawRect(-30f, ph + 2f, worldW + 60f, ph + 4f, fillPaint)
 
@@ -940,20 +866,94 @@ class GameRenderer(context: Context) {
         }
     }
 
+    private fun buildBirdArt() {
+        birdTailPath.reset()
+        birdTailPath.moveTo(-3f, -3.2f)
+        birdTailPath.quadTo(-12f, -5.8f, -21f, -1f)
+        birdTailPath.quadTo(-12f, 4.6f, -3f, 3.2f)
+        birdTailPath.close()
+
+        birdCrestPaths[0].reset()
+        birdCrestPaths[0].moveTo(-9f, -14f)
+        birdCrestPaths[0].cubicTo(-14f, -21f, -13f, -28f, -8f, -26f)
+        birdCrestPaths[0].cubicTo(-4f, -25f, -3f, -20f, -1f, -14f)
+        birdCrestPaths[0].close()
+
+        birdCrestPaths[1].reset()
+        birdCrestPaths[1].moveTo(-4f, -16f)
+        birdCrestPaths[1].cubicTo(-5f, -25f, -1f, -31f, 3f, -28f)
+        birdCrestPaths[1].cubicTo(5f, -26f, 3f, -20f, 4f, -15f)
+        birdCrestPaths[1].close()
+
+        birdCrestPaths[2].reset()
+        birdCrestPaths[2].moveTo(1f, -15f)
+        birdCrestPaths[2].cubicTo(4f, -22f, 9f, -27f, 12f, -23f)
+        birdCrestPaths[2].cubicTo(13f, -20f, 8f, -17f, 6f, -14f)
+        birdCrestPaths[2].close()
+
+        birdBackScallopPaths[0].reset()
+        birdBackScallopPaths[0].addArc(-19f, -18f, -7f, -5f, 200f, 74f)
+        birdBackScallopPaths[1].reset()
+        birdBackScallopPaths[1].addArc(-14f, -13f, -2f, -1f, 200f, 70f)
+        birdBackScallopPaths[2].reset()
+        birdBackScallopPaths[2].addArc(-9f, -9f, 3f, 4f, 205f, 64f)
+
+        birdBellyLinePaths[0].reset()
+        birdBellyLinePaths[0].addArc(-9f, 4f, 2f, 16f, 198f, 78f)
+        birdBellyLinePaths[1].reset()
+        birdBellyLinePaths[1].addArc(-3f, 9f, 9f, 19f, 200f, 70f)
+
+        birdBeakUpperPath.reset()
+        birdBeakUpperPath.moveTo(13f, -2.2f)
+        birdBeakUpperPath.cubicTo(20f, -4.6f, 28f, -2.8f, 32.4f, 1.6f)
+        birdBeakUpperPath.cubicTo(28f, 3.4f, 20f, 3.8f, 13f, 3.2f)
+        birdBeakUpperPath.close()
+
+        birdBeakLowerPath.reset()
+        birdBeakLowerPath.moveTo(13f, 3.2f)
+        birdBeakLowerPath.cubicTo(20f, 3.8f, 27f, 4.6f, 30.8f, 3.6f)
+        birdBeakLowerPath.cubicTo(26f, 8.4f, 18f, 9.6f, 13f, 8.4f)
+        birdBeakLowerPath.close()
+
+        birdBeakHighlightPath.reset()
+        birdBeakHighlightPath.moveTo(16f, -1.4f)
+        birdBeakHighlightPath.quadTo(22f, -2.8f, 27f, -1f)
+
+        birdWingFeatherPaths[0].reset()
+        birdWingFeatherPaths[0].moveTo(-1f, -1.5f)
+        birdWingFeatherPaths[0].quadTo(-8f, -2.6f, -13f, -6f)
+        birdWingFeatherPaths[1].reset()
+        birdWingFeatherPaths[1].moveTo(1.5f, 2f)
+        birdWingFeatherPaths[1].quadTo(-7f, 2.6f, -12.5f, -0.5f)
+
+        birdWingHighlightPath.reset()
+        birdWingHighlightPath.moveTo(9f, -8.2f)
+        birdWingHighlightPath.quadTo(13f, -3.5f, 11.5f, 1.5f)
+    }
+
     private fun ensureSkinShaders(skin: BirdSkin) {
         if (cachedBirdSkin == skin) return
         cachedBirdSkin = skin
         cachedBirdBodyShader = RadialGradient(
-            -4f, -7f, 26f,
+            -6f, -9f, 30f,
             intArrayOf(skin.bodyHighlight, skin.bodyMid, skin.bodyShadow),
-            floatArrayOf(0f, 0.55f, 1f),
+            floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
         cachedBirdWingShader = LinearGradient(
-            0f, -8f, 0f, 12f,
+            0f, -10f, 5f, 10f,
             Color.WHITE, skin.wingBottom,
             Shader.TileMode.CLAMP
         )
+        cachedBirdBlushShader = RadialGradient(
+            0f, 0f, 11f,
+            Color.argb(95, Color.red(skin.crest), Color.green(skin.crest), Color.blue(skin.crest)),
+            Color.TRANSPARENT,
+            Shader.TileMode.CLAMP
+        )
+        for (i in birdTailColors.indices) {
+            birdTailColors[i] = lerpColor(skin.tail, skin.wingBottom, i * 0.35f)
+        }
     }
 
     private fun drawBird(canvas: Canvas, engine: GameEngine) {
@@ -966,94 +966,208 @@ class GameRenderer(context: Context) {
         val scaleHero = if (isTitle) 1.38f else 1f
         val isDead = engine.state == GameState.GAME_OVER
 
+        if (!isTitle) drawBirdShadow(canvas, engine)
+
         canvas.save()
         canvas.translate(bx, by)
         canvas.rotate(engine.birdAngle * 180f / PI.toFloat())
         canvas.scale(engine.squashX * scaleHero, engine.squashY * scaleHero)
 
-        strokePaint.color = skin.outline
-        strokePaint.strokeWidth = 2.2f
+        drawBirdTail(canvas, skin)
+        drawBirdBackWing(canvas, engine, skin, isDead)
+        drawBirdCrest(canvas, skin)
 
-        fillPaint.color = skin.tail
-        workPath.reset()
-        workPath.moveTo(-16f, -2f)
-        workPath.lineTo(-30f, -9f)
-        workPath.lineTo(-27f, 0f)
-        workPath.lineTo(-31f, 8f)
-        workPath.lineTo(-15f, 5f)
-        workPath.close()
-        canvas.drawPath(workPath, fillPaint)
-        canvas.drawPath(workPath, strokePaint)
-
-        fillPaint.color = skin.crest
-        workPath.reset()
-        workPath.moveTo(-4f, -19f)
-        workPath.quadTo(-12f, -29f, -2f, -26f)
-        workPath.quadTo(3f, -30f, 6f, -19f)
-        workPath.close()
-        canvas.drawPath(workPath, fillPaint)
-        canvas.drawPath(workPath, strokePaint)
-
+        // Body
         fillPaint.shader = cachedBirdBodyShader
         workRect.set(-22f, -19f, 22f, 19f)
         canvas.drawOval(workRect, fillPaint)
         fillPaint.shader = null
+        strokePaint.color = skin.outline
+        strokePaint.strokeWidth = 2.2f
         canvas.drawOval(workRect, strokePaint)
 
+        // Feather scallops along the back
+        strokePaint.color = Color.argb(52, 15, 23, 42)
+        strokePaint.strokeWidth = 1.5f
+        for (path in birdBackScallopPaths) canvas.drawPath(path, strokePaint)
+
+        // Cream breast with feather lines
         fillPaint.color = skin.belly
-        workRect.set(-11f, -1f, 17f, 17f)
+        workRect.set(-12f, 0f, 17f, 18f)
         canvas.drawOval(workRect, fillPaint)
+        strokePaint.color = Color.argb(46, 15, 23, 42)
+        strokePaint.strokeWidth = 1.4f
+        for (path in birdBellyLinePaths) canvas.drawPath(path, strokePaint)
 
-        fillPaint.color = Color.WHITE
-        canvas.drawCircle(9f, -6f, 8.2f, fillPaint)
-        canvas.drawCircle(9f, -6f, 8.2f, strokePaint)
-
-        if (isDead) {
-            strokePaint.color = Color.rgb(30, 41, 59)
-            canvas.drawLine(6f, -9f, 12f, -3f, strokePaint)
-            canvas.drawLine(12f, -9f, 6f, -3f, strokePaint)
-        } else if (engine.isBlinking) {
-            strokePaint.color = Color.rgb(30, 41, 59)
-            canvas.drawLine(5f, -6f, 14f, -6f, strokePaint)
-        } else {
-            fillPaint.color = Color.rgb(15, 23, 42)
-            canvas.drawCircle(11.5f, -6f, 3.8f, fillPaint)
-            fillPaint.color = Color.WHITE
-            canvas.drawCircle(12.8f, -7.4f, 1.4f, fillPaint)
-        }
-
-        strokePaint.color = skin.outline
-        fillPaint.color = Color.rgb(249, 115, 22)
-        workPath.reset()
-        workPath.moveTo(15f, -2f)
-        workPath.quadTo(29f, -2f, 31f, 3f)
-        workPath.lineTo(15f, 4f)
-        workPath.close()
-        canvas.drawPath(workPath, fillPaint)
-        canvas.drawPath(workPath, strokePaint)
-
-        fillPaint.color = Color.rgb(234, 88, 12)
-        workPath.reset()
-        workPath.moveTo(15f, 4f)
-        workPath.lineTo(28f, 4f)
-        workPath.quadTo(26f, 9f, 15f, 8f)
-        workPath.close()
-        canvas.drawPath(workPath, fillPaint)
-        canvas.drawPath(workPath, strokePaint)
-
-        val flapOffset = if (isDead) 4f else sin(engine.wingPhase) * 9f
-        val wingTilt = if (isDead) 18f else sin(engine.wingPhase) * 24f
+        // Cheek blush
         canvas.save()
-        canvas.translate(-5f, 2f + flapOffset * 0.25f)
-        canvas.rotate(wingTilt)
+        canvas.translate(2f, 3f)
+        fillPaint.shader = cachedBirdBlushShader
+        canvas.drawCircle(0f, 0f, 11f, fillPaint)
+        fillPaint.shader = null
+        canvas.restore()
+
+        // Rim light along the lower body edge
+        strokePaint.color = Color.argb(125, 255, 255, 255)
+        strokePaint.strokeWidth = 2.4f
+        workRect.set(-22f, -19f, 22f, 19f)
+        canvas.drawArc(workRect, 24f, 92f, false, strokePaint)
+
+        drawBirdBeak(canvas, skin)
+        drawBirdEye(canvas, engine, skin, isDead)
+        drawBirdWing(canvas, engine, skin, isDead)
+
+        canvas.restore()
+    }
+
+    /** Soft contact shadow on the causeway, growing as the bird drops towards it. */
+    private fun drawBirdShadow(canvas: Canvas, engine: GameEngine) {
+        val height = ((GameEngine.PLAYABLE_HEIGHT - engine.birdY) / GameEngine.PLAYABLE_HEIGHT).coerceIn(0f, 1f)
+        val spread = 0.5f + 0.5f * (1f - height)
+        canvas.save()
+        canvas.translate(engine.birdX + 8f, GameEngine.PLAYABLE_HEIGHT + 8f)
+        canvas.scale(36f * spread, 9f * spread)
+        shadowPaint.shader = birdShadowShader
+        canvas.drawCircle(0f, 0f, 1f, shadowPaint)
+        shadowPaint.shader = null
+        canvas.restore()
+    }
+
+    private fun drawBirdTail(canvas: Canvas, skin: BirdSkin) {
+        for (i in birdTailAngles.indices) {
+            canvas.save()
+            canvas.translate(-12f, 1f)
+            canvas.rotate(birdTailAngles[i])
+            fillPaint.color = birdTailColors[i]
+            canvas.drawPath(birdTailPath, fillPaint)
+            strokePaint.color = skin.outline
+            strokePaint.strokeWidth = 2f
+            canvas.drawPath(birdTailPath, strokePaint)
+            canvas.restore()
+        }
+    }
+
+    private fun drawBirdCrest(canvas: Canvas, skin: BirdSkin) {
+        fillPaint.color = skin.crest
+        strokePaint.color = skin.outline
+        strokePaint.strokeWidth = 2f
+        for (path in birdCrestPaths) {
+            canvas.drawPath(path, fillPaint)
+            canvas.drawPath(path, strokePaint)
+        }
+        strokePaint.color = Color.argb(110, 255, 255, 255)
+        strokePaint.strokeWidth = 1.6f
+        canvas.drawPath(birdCrestPaths[1], strokePaint)
+    }
+
+    private fun drawBirdBackWing(canvas: Canvas, engine: GameEngine, skin: BirdSkin, isDead: Boolean) {
+        val flap = if (isDead) 3f else sin(engine.wingPhase) * 8f
+        val tilt = if (isDead) 14f else sin(engine.wingPhase) * 20f
+        canvas.save()
+        canvas.translate(-9f, -1f + flap * 0.2f)
+        canvas.rotate(-tilt * 0.5f)
+        fillPaint.color = skin.wingBottom
+        workRect.set(-13f, -8f, 13f, 8f)
+        canvas.drawOval(workRect, fillPaint)
+        strokePaint.color = skin.outline
+        strokePaint.strokeWidth = 2f
+        canvas.drawOval(workRect, strokePaint)
+        canvas.restore()
+    }
+
+    private fun drawBirdWing(canvas: Canvas, engine: GameEngine, skin: BirdSkin, isDead: Boolean) {
+        val flap = if (isDead) 4f else sin(engine.wingPhase) * 9f
+        val tilt = if (isDead) 18f else sin(engine.wingPhase) * 24f
+
+        canvas.save()
+        canvas.translate(-4f, 2f + flap * 0.28f)
+        canvas.rotate(tilt)
+
         fillPaint.shader = cachedBirdWingShader
-        workRect.set(-13.5f, -9.5f, 13.5f, 9.5f)
+        workRect.set(-15f, -10f, 15f, 10f)
         canvas.drawOval(workRect, fillPaint)
         fillPaint.shader = null
-        canvas.drawOval(workRect, strokePaint)
-        canvas.restore()
 
+        strokePaint.color = skin.outline
+        strokePaint.strokeWidth = 2.2f
+        canvas.drawOval(workRect, strokePaint)
+
+        strokePaint.color = Color.argb(70, 15, 23, 42)
+        strokePaint.strokeWidth = 1.4f
+        for (path in birdWingFeatherPaths) canvas.drawPath(path, strokePaint)
+
+        strokePaint.color = Color.argb(145, 255, 255, 255)
+        strokePaint.strokeWidth = 2f
+        canvas.drawPath(birdWingHighlightPath, strokePaint)
         canvas.restore()
+    }
+
+    private fun drawBirdBeak(canvas: Canvas, skin: BirdSkin) {
+        strokePaint.color = skin.outline
+        strokePaint.strokeWidth = 2.1f
+
+        fillPaint.shader = beakUpperShader
+        canvas.drawPath(birdBeakUpperPath, fillPaint)
+        fillPaint.shader = null
+        canvas.drawPath(birdBeakUpperPath, strokePaint)
+
+        fillPaint.color = Color.rgb(234, 88, 12)
+        canvas.drawPath(birdBeakLowerPath, fillPaint)
+        canvas.drawPath(birdBeakLowerPath, strokePaint)
+
+        strokePaint.color = Color.argb(140, 120, 53, 15)
+        strokePaint.strokeWidth = 1.6f
+        canvas.drawPath(birdBeakHighlightPath, strokePaint)
+
+        fillPaint.color = Color.argb(120, 120, 53, 15)
+        canvas.drawCircle(18.5f, 0.6f, 1f, fillPaint)
+    }
+
+    private fun drawBirdEye(canvas: Canvas, engine: GameEngine, skin: BirdSkin, isDead: Boolean) {
+        val eyeCx = 9.5f
+        val eyeCy = -5.6f
+        val eyeR = 8.4f
+
+        strokePaint.color = skin.outline
+        workRect.set(eyeCx - eyeR, eyeCy - eyeR, eyeCx + eyeR, eyeCy + eyeR)
+
+        if (!isDead && engine.isBlinking) {
+            strokePaint.strokeWidth = 3f
+            canvas.drawArc(workRect, 205f, 130f, false, strokePaint)
+            strokePaint.strokeWidth = 2f
+            canvas.drawLine(eyeCx + 1.5f, eyeCy - 8.2f, eyeCx + 3.6f, eyeCy - 11f, strokePaint)
+            canvas.drawLine(eyeCx + 6.2f, eyeCy - 8.6f, eyeCx + 9.4f, eyeCy - 10.6f, strokePaint)
+            return
+        }
+
+        fillPaint.color = Color.WHITE
+        canvas.drawCircle(eyeCx, eyeCy, eyeR, fillPaint)
+        strokePaint.strokeWidth = 2.2f
+        canvas.drawCircle(eyeCx, eyeCy, eyeR, strokePaint)
+
+        if (isDead) {
+            strokePaint.color = Color.rgb(15, 23, 42)
+            strokePaint.strokeWidth = 2.6f
+            canvas.drawLine(eyeCx - 3.2f, eyeCy - 3.2f, eyeCx + 3.2f, eyeCy + 3.2f, strokePaint)
+            canvas.drawLine(eyeCx + 3.2f, eyeCy - 3.2f, eyeCx - 3.2f, eyeCy + 3.2f, strokePaint)
+            return
+        }
+
+        fillPaint.color = skin.bodyShadow
+        canvas.drawCircle(eyeCx + 0.9f, eyeCy + 0.2f, 5f, fillPaint)
+        fillPaint.color = Color.rgb(11, 18, 32)
+        canvas.drawCircle(eyeCx + 1.1f, eyeCy + 0.2f, 3f, fillPaint)
+        fillPaint.color = Color.WHITE
+        canvas.drawCircle(eyeCx - 0.6f, eyeCy - 2f, 1.9f, fillPaint)
+        canvas.drawCircle(eyeCx + 2.4f, eyeCy + 1.6f, 0.9f, fillPaint)
+
+        strokePaint.color = skin.outline
+        strokePaint.strokeWidth = 2.6f
+        canvas.drawArc(workRect, 200f, 140f, false, strokePaint)
+
+        strokePaint.strokeWidth = 2f
+        canvas.drawLine(eyeCx + 1.5f, eyeCy - 8.2f, eyeCx + 3.6f, eyeCy - 11f, strokePaint)
+        canvas.drawLine(eyeCx + 6.2f, eyeCy - 8.6f, eyeCx + 9.4f, eyeCy - 10.6f, strokePaint)
     }
 
     private fun drawInGameScore(canvas: Canvas, engine: GameEngine, worldW: Float) {

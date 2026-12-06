@@ -99,18 +99,3 @@ class FloatingPopup(
     var life: Float = 0f,
     var maxLife: Float = 0.72f
 )
-
-class CloudItem(
-    var x: Float,
-    var y: Float,
-    var scale: Float,
-    var speed: Float,
-    var alpha: Float
-)
-
-class StarItem(
-    val nx: Float,
-    val ny: Float,
-    val radius: Float,
-    val phase: Float
-)

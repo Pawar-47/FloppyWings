@@ -24,7 +24,10 @@ Valley to the Copper Canyon at 25 points and on to the Aurora Night at 50.
   hitstop, shake, `SharedPreferences` best score and skin
 - `engine/ParticlePool.kt` — pre-allocated particles, zero allocation per frame
 - `render/GameRenderer.kt` — the game drawn with cached paints, shaders, paths and pre-baked monolith
-  bitmaps; HD biome backdrops and ground come from `res/drawable-nodpi`
+  bitmaps; the bird is layered vector art (fanned tail feathers, crest lobes, glossy body, shaded belly
+  and breast feathers, two-piece beak, lidded eye with catchlights, contact shadow). The HD biome
+  backdrops and ground come from `res/drawable-nodpi` and already carry the clouds, stars, spires and
+  grass, so none of those is drawn again on top
 - `audio/SoundSynthEngine.kt` — sound effects synthesised as PCM at startup and played through
   `AudioTrack`, so no audio files are shipped
 - `audio/HapticEngine.kt` — vibration primitives off the render thread

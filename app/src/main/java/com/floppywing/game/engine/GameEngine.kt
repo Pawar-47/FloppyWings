@@ -104,25 +104,9 @@ class GameEngine(
         private set
 
     val pipes = ArrayList<PipePair>(6)
-    val clouds = ArrayList<CloudItem>(8)
-    val stars = ArrayList<StarItem>(55)
     val particles = ParticlePool(128)
     val popups = Array(16) { FloatingPopup() }
     private var popupCursor = 0
-
-    init {
-        for (i in 0 until 55) {
-            stars.add(
-                StarItem(
-                    nx = ((i * 73 + 19) % 100) / 100f,
-                    ny = ((i * 41 + 7) % 62) / 100f,
-                    radius = 1f + (i % 3) * 0.65f,
-                    phase = i * 0.9f
-                )
-            )
-        }
-        initClouds()
-    }
 
     private fun loadSkin(): BirdSkin {
         val name = prefs.getString(KEY_SKIN, BirdSkin.SUNBURST.name) ?: BirdSkin.SUNBURST.name
@@ -142,25 +126,6 @@ class GameEngine(
         worldWidth = WORLD_HEIGHT * (widthPx.toFloat() / heightPx.toFloat())
         safeTopWorld = max(18f, safeTopPx / scale + 12f)
         birdX = max(112f, min(worldWidth * 0.28f, 340f))
-        if (clouds.isEmpty()) {
-            initClouds()
-        }
-    }
-
-    private fun initClouds() {
-        clouds.clear()
-        val count = max(6, (worldWidth / 220f).toInt())
-        for (i in 0 until count) {
-            clouds.add(
-                CloudItem(
-                    x = (i.toFloat() / count) * (worldWidth + 280f) - 100f,
-                    y = 85f + ((i * 67) % 210),
-                    scale = 0.72f + (i % 4) * 0.20f,
-                    speed = 18f + (i % 3) * 9f,
-                    alpha = 0.45f + (i % 2) * 0.18f
-                )
-            )
-        }
     }
 
     fun beginFromTitle() {
@@ -338,14 +303,6 @@ class GameEngine(
         if (state != GameState.GAME_OVER) {
             val bgStep = if (state == GameState.PLAYING) worldSpeed * 0.16f else 26f
             bgScroll += bgStep * dt
-        }
-
-        for (c in clouds) {
-            c.x -= (c.speed + worldSpeed * 0.08f) * dt
-            if (c.x < -220f) {
-                c.x = worldWidth + 200f + Random.nextFloat() * 120f
-                c.y = 75f + Random.nextFloat() * 215f
-            }
         }
 
         particles.update(dt)

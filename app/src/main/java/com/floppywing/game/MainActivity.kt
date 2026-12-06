@@ -45,8 +45,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestHighRefreshRate() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
-            val highestMode = display?.supportedModes?.maxByOrNull { it.refreshRate }
+            val currentDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            }
+            val highestMode = currentDisplay?.supportedModes?.maxByOrNull { it.refreshRate }
             if (highestMode != null) {
                 val attrs = window.attributes
                 attrs.preferredDisplayModeId = highestMode.modeId

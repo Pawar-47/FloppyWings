@@ -33,6 +33,11 @@ import kotlin.random.Random
  */
 class GameRenderer(context: Context) {
 
+    private companion object {
+        /** A ground strip is drawn barely wider than its height, so a 640 px copy is already oversampled. */
+        const val GROUND_TEXTURE_WIDTH = 640
+    }
+
     private class BiomePalette(
         val skyMid: Int,
         val pillarEdgeDark: Int,
@@ -135,10 +140,10 @@ class GameRenderer(context: Context) {
     private val skyDesertsBmp: Bitmap? = decodeSafe(context, R.drawable.biome_deserts_sky)
     private val skyIcelandBmp: Bitmap? = decodeSafe(context, R.drawable.biome_iceland_sky)
     private val pillarStoneBmp: Bitmap? = decodeSafe(context, R.drawable.pillar_stone_copper)
-    private val groundMeadowsBmp: Bitmap? = decodeSafe(context, R.drawable.valley_ground_grass)
-    private val groundMountainsBmp: Bitmap? = decodeSafe(context, R.drawable.mountains_ground_stone)
-    private val groundDesertsBmp: Bitmap? = decodeSafe(context, R.drawable.canyon_ground_terracotta)
-    private val groundIcelandBmp: Bitmap? = decodeSafe(context, R.drawable.aurora_ground_frost)
+    private val groundMeadowsBmp: Bitmap? = decodeSafe(context, R.drawable.valley_ground_grass, GROUND_TEXTURE_WIDTH)
+    private val groundMountainsBmp: Bitmap? = decodeSafe(context, R.drawable.mountains_ground_stone, GROUND_TEXTURE_WIDTH)
+    private val groundDesertsBmp: Bitmap? = decodeSafe(context, R.drawable.canyon_ground_terracotta, GROUND_TEXTURE_WIDTH)
+    private val groundIcelandBmp: Bitmap? = decodeSafe(context, R.drawable.aurora_ground_frost, GROUND_TEXTURE_WIDTH)
 
     // Hoisted per-frame lookups, so drawing allocates nothing
     private val skyBitmaps = arrayOf(skyMeadowsBmp, skyMountainsBmp, skyDesertsBmp, skyIcelandBmp)
@@ -167,8 +172,24 @@ class GameRenderer(context: Context) {
     val homeButtonRect = RectF()
     val skinRects = Array(BirdSkin.entries.size) { RectF() }
 
-    private fun decodeSafe(context: Context, resId: Int): Bitmap? = runCatching {
-        BitmapFactory.decodeResource(context.resources, resId)
+    private fun decodeSafe(context: Context, resId: Int, maxWidth: Int = Int.MAX_VALUE): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeResource(context.resources, resId, bounds)
+
+        // A ground strip is drawn only about 130 world pixels wide, so its HD source is downscaled
+        var sampleSize = 1
+        while (bounds.outWidth / sampleSize > maxWidth && sampleSize < 8) {
+            sampleSize *= 2
+        }
+
+        BitmapFactory.decodeResource(
+            context.resources,
+            resId,
+            BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+        )
     }.getOrNull()
 
     private fun buildChamferedPath(x: Float, y: Float, w: Float, h: Float, c: Float): Path {

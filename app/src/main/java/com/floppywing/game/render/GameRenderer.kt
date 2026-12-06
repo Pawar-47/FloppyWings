@@ -143,6 +143,27 @@ class GameRenderer(context: Context) {
         Shader.TileMode.CLAMP
     )
 
+    /** Shadow tucked under the grass lip, so the ground reads as a rounded edge. */
+    private val groundContactShader = LinearGradient(
+        0f, GameEngine.PLAYABLE_HEIGHT, 0f, GameEngine.PLAYABLE_HEIGHT + 30f,
+        Color.argb(120, 8, 10, 14), Color.TRANSPARENT,
+        Shader.TileMode.CLAMP
+    )
+
+    /** A soft warm catch of light on the grass lip, fading down instead of ending in a hard line. */
+    private val groundLipShader = LinearGradient(
+        0f, GameEngine.PLAYABLE_HEIGHT, 0f, GameEngine.PLAYABLE_HEIGHT + 18f,
+        Color.argb(58, 255, 238, 190), Color.TRANSPARENT,
+        Shader.TileMode.CLAMP
+    )
+
+    /** The ground wall falls off into shadow toward the bottom of the screen. */
+    private val groundDepthShader = LinearGradient(
+        0f, GameEngine.PLAYABLE_HEIGHT + 22f, 0f, GameEngine.WORLD_HEIGHT,
+        Color.TRANSPARENT, Color.argb(128, 6, 9, 14),
+        Shader.TileMode.CLAMP
+    )
+
     private val workPath = Path()
     private val birdTorsoPath = Path()
     private val workRect = RectF()
@@ -792,6 +813,16 @@ class GameRenderer(context: Context) {
         if (t > 0.01f) {
             drawGroundLayer(canvas, groundBitmaps[idxB], t, engine.groundScroll, worldW)
         }
+
+        // Depth: a lit grass lip over a shadow, then the wall falling off toward the screen bottom
+        val ph = GameEngine.PLAYABLE_HEIGHT
+        fillPaint.shader = groundLipShader
+        canvas.drawRect(-30f, ph, worldW + 60f, ph + 18f, fillPaint)
+        fillPaint.shader = groundContactShader
+        canvas.drawRect(-30f, ph + 4f, worldW + 60f, ph + 32f, fillPaint)
+        fillPaint.shader = groundDepthShader
+        canvas.drawRect(-30f, ph + 22f, worldW + 60f, GameEngine.WORLD_HEIGHT + 4f, fillPaint)
+        fillPaint.shader = null
     }
 
     private fun drawParticles(canvas: Canvas, engine: GameEngine) {

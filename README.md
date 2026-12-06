@@ -24,7 +24,9 @@ The scenery is prebuilt: four HD skies and four HD ground strips in `res/drawabl
 their clouds, suns, stars, aurora, horizon hills and grass band, so the renderer draws each one, and
 nothing (no clouds, stars, mist, grass tufts or ground edges) is drawn a second time on top. Each
 backdrop has its left edge blended over its right edge once at startup and is then tiled without overlap,
-so switching biomes cross-fades with no vertical seam. The monolith pillars are cut from the prebuilt
+so switching biomes cross-fades with no vertical seam. The ground is shaded for depth with cached
+gradients: a warm catch of light on the grass lip, a shadow tucked underneath it, and a falloff into
+shadow toward the bottom of the screen. The monolith pillars are cut from the prebuilt
 `pillar_stone_copper` stone texture, tinted with the biome's colour so the whole pillar shifts with the
 world (not just its capitals and plinth, which are baked once per biome at startup).
 

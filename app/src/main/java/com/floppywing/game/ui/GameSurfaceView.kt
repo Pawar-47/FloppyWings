@@ -51,7 +51,8 @@ class GameSurfaceView(context: Context) :
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         surfaceReady = true
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        // Surface.setFrameRate arrived in API 31; older devices simply stay on their default mode
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching {
                 holder.surface.setFrameRate(
                     120f,

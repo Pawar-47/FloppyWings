@@ -20,7 +20,7 @@ class GameEngine(
 ) {
     companion object {
         const val WORLD_HEIGHT = 800f
-        const val GROUND_HEIGHT = 114f
+        const val GROUND_HEIGHT = 168f
         const val PLAYABLE_HEIGHT = WORLD_HEIGHT - GROUND_HEIGHT
 
         private const val GRAVITY = 2120f

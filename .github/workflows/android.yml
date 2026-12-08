@@ -30,6 +30,9 @@ jobs:
       - name: Build release APK (R8, unsigned)
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
+      - name: Lint
+        run: ./gradlew :app:lintDebug --no-daemon
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
